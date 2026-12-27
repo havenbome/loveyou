@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <title>heart.PROTOCOL_v2.0</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --crimson: #e11d48;
+      --crimson-soft: #d44564;
+      --crimson-bright: #ff2a5f;
+      --crimson-fill: rgba(136, 14, 47, 0.72);
+      --green: #4ade80;
+      --text: #f8fafc;
+      --muted: #6b7280;
+      --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      touch-action: manipulation;
+    }
+
+    /* Terminal Intro Screen */
+    #intro-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+      background: var(--bg);
+      z-index: 10;
+      cursor: pointer;
+      transition: opacity 0.65s ease, transform 0.65s ease;
+    }
+
+    #intro-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.98);
+    }
+
+    .terminal-box {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .term-line {
+      font-size: clamp(12.5px, 3.6vw, 15px);
+      line-height: 1.5;
+      letter-spacing: 0.01em;
+      min-height: 1.5em;
+      word-break: break-word;
+    }
+
+    .tag-system {
+      color: var(--crimson-bright);
+    }
+
+    .sys-text {
+      color: var(--crimson-soft);
+    }
+
+    .tag-status {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .status-ready {
+      color: var(--green);
+      font-weight: 700;
+      text-shadow: 0 0 10px rgba(74, 222, 128, 0.35);
+    }
+
+    .prompt-line {
+      margin-top: 16px;
+      font-size: clamp(13px, 3.8vw, 15.5px);
+      color: var(--text);
+      font-weight: 600;
+      min-height: 1.6em;
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 0.55em;
+      height: 1.05em;
+      background: var(--crimson-bright);
+      vertical-align: -0.15em;
+      margin-left: 2px;
+      animation: blink 0.85s steps(1) infinite;
+    }
+
+    @keyframes blink {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+
+    .cta-wrap {
+      margin-top: 10px;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .cta-wrap.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .secret-btn {
+      appearance: none;
+      border: 1.5px solid var(--crimson-bright);
+      background: var(--crimson-fill);
+      color: #ffffff;
+      font-family: var(--mono);
+      font-size: clamp(12.5px, 3.6vw, 14.5px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 13px 22px;
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(255, 42, 95, 0.28), inset 0 0 14px rgba(255, 42, 95, 0.16);
+      transition: transform 0.16s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .secret-btn:hover,
+    .secret-btn:focus-visible {
+      background: rgba(190, 18, 60, 0.88);
+      box-shadow: 0 0 30px rgba(255, 42, 95, 0.45), inset 0 0 16px rgba(255, 255, 255, 0.12);
+      outline: none;
+    }
+
+    .secret-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secret-btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .hint-text {
+      font-size: clamp(11.5px, 3.2vw, 13px);
+      color: var(--muted);
+      letter-spacing: 0.01em;
+    }
+
+    /* Heart Canvas Screen */
+    #heart-screen {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.8s ease;
+    }
+
+    #heart-screen.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #heart-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Subtle floating controls */
+    .top-controls {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      gap: 8px;
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+
+    .top-controls.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(18, 18, 22, 0.55);
+      color: rgba(255, 255, 255, 0.68);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .icon-btn:hover,
+    .icon-btn:active {
+      color: #ffffff;
+      border-color: rgba(255, 42, 95, 0.55);
+      transform: scale(0.95);
+    }
+
+    .icon-btn svg {
+      width: 17px;
+      height: 17px;
+    }
+  </style>
+</head>
+<body>
+  <main id="intro-screen" role="button" tabindex="0" aria-label="Открыть секретное сообщение">
+    <div class="terminal-box">
+      <div class="term-line" id="line-system"></div>
+      <div class="term-line" id="line-status"></div>
+      <div class="prompt-line" id="line-prompt"></div>
+      <div class="cta-wrap" id="cta-wrap">
+        <button type="button" class="secret-btn" id="open-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span>СЕКРЕТНОЕ СООБЩЕНИЕ</span>
+        </button>
+        <div class="hint-text">(или просто нажми в любом месте)</div>
+      </div>
+    </div>
+  </main>
+
+  <section id="heart-screen" aria-label="Анимация сердца из признаний в любви">
+    <canvas id="heart-canvas"></canvas>
+  </section>
+
+  <div class="top-controls" id="top-controls">
+    <button type="button" class="icon-btn" id="sound-btn" aria-label="Включить или выключить звук" title="Звук">
+      <svg id="sound-on-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+      </svg>
+      <svg id="sound-off-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <line x1="23" y1="9" x2="17" y2="15"></line>
+        <line x1="17" y1="9" x2="23" y2="15"></line>
+      </svg>
+    </button>
+    <button type="button" class="icon-btn" id="replay-btn" aria-label="Показать заново" title="Заново">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="1 4 1 10 7 10"></polyline>
+        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+      </svg>
+    </button>
+  </div>
+
+  <script>
+    (function () {
+      // Expand Telegram Mini App cleanly if opened inside Telegram
+      try {
+        if (window.Telegram && window.Telegram.WebApp) {
+          window.Telegram.WebApp.ready();
+          window.Telegram.WebApp.expand();
+        }
+      } catch (_) {}
+
+      const introScreen = document.getElementById('intro-screen');
+      const heartScreen = document.getElementById('heart-screen');
+      const topControls = document.getElementById('top-controls');
+      const lineSystem = document.getElementById('line-system');
+      const lineStatus = document.getElementById('line-status');
+      const linePrompt = document.getElementById('line-prompt');
+      const ctaWrap = document.getElementById('cta-wrap');
+      const openBtn = document.getElementById('open-btn');
+      const soundBtn = document.getElementById('sound-btn');
+      const soundOnIcon = document.getElementById('sound-on-icon');
+      const soundOffIcon = document.getElementById('sound-off-icon');
+      const replayBtn = document.getElementById('replay-btn');
+      const canvas = document.getElementById('heart-canvas');
+      const ctx = canvas.getContext('2d');
+
+      const PHRASES = [
+        'Я тебя люблю',
+        'I love you',
+        'Te amo',
+        'Ti amo',
+        "Je t'aime",
+        'Ich liebe dich',
+        'Seni seviyorum',
+        '사랑해',
+        '愛してる',
+        '我爱你',
+        'Я тебе кохаю',
+        'Eu te amo',
+        'Anh yêu em',
+        'Kocham cię',
+        'Ik hou van jou',
+        'Jag älskar dig',
+        "Σ' αγαπώ",
+        'ฉันรักเธอ',
+        'मैं तुमसे प्यार करता हूँ',
+        'Aku cinta kamu',
+        'Мен сені жақсы көремін',
+        'Te quiero',
+        'Miluji tě',
+        'Szeretlek'
+      ];
+
+      let typingTimers = [];
+      let introOpened = false;
+      let animFrameId = null;
+      let heartStartTime = 0;
+      let pulseBoost = 0;
+      let pointerTiltX = 0;
+      let pointerTiltY = 0;
+      let targetTiltX = 0;
+      let targetTiltY = 0;
+
+      // Ambient Web Audio synth (warm lo-fi chords + soft heartbeat)
+      let audioCtx = null;
+      let masterGain = null;
+      let musicInterval = null;
+      let isMuted = false;
+
+      function clearTypingTimers() {
+        typingTimers.forEach((t) => clearTimeout(t));
+        typingTimers = [];
+      }
+
+      function schedule(fn, delay) {
+        const id = setTimeout(fn, delay);
+        typingTimers.push(id);
+      }
+
+      function runIntroTyping() {
+        clearTypingTimers();
+        introOpened = false;
+        lineSystem.innerHTML = '';
+        lineStatus.innerHTML = '';
+        linePrompt.innerHTML = '';
+        ctaWrap.classList.remove('visible');
+
+        const sysRest = ' Initializing heart.PROTOCOL_v2.0...';
+        const promptText = '> Секретное сообщение для тебя, открой его';
+
+        let i = 0;
+        lineSystem.innerHTML = '<span class="tag-system">[system]</span><span class="sys-text"></span><span class="cursor"></span>';
+        const sysSpan = lineSystem.querySelector('.sys-text');
+
+        function typeSys() {
+          if (introOpened) return;
+          if (i < sysRest.length) {
+            sysSpan.textContent += sysRest[i++];
+            schedule(typeSys, 24 + Math.random() * 18);
+          } else {
+            const c = lineSystem.querySelector('.cursor');
+            if (c) c.remove();
+            schedule(showStatus, 180);
+          }
+        }
+
+        function showStatus() {
+          if (introOpened) return;
+          lineStatus.innerHTML = '<span class="tag-status">[status]</span> <span class="status-ready">READY</span>';
+          schedule(startPrompt, 260);
+        }
+
+        let j = 0;
+        function startPrompt() {
+          if (introOpened) return;
+          linePrompt.innerHTML = '<span class="p-text"></span><span class="cursor"></span>';
+          const pSpan = linePrompt.querySelector('.p-text');
+          function typePrompt() {
+            if (introOpened) return;
+            if (j < promptText.length) {
+              pSpan.textContent += promptText[j++];
+              schedule(typePrompt, 24 + Math.random() * 16);
+            } else {
+              const c = linePrompt.querySelector('.cursor');
+              if (c) c.remove();
+              schedule(() => {
+                if (!introOpened) ctaWrap.classList.add('visible');
+              }, 160);
+            }
+          }
+          typePrompt();
+        }
+
+        schedule(typeSys, 220);
+      }
+
+      // Soft ambient romantic synth
+      function startAmbientMusic() {
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return;
+            audioCtx = new AudioContextClass();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = isMuted ? 0 : 0.22;
+            masterGain.connect(audioCtx.destination);
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          if (musicInterval) {
+            clearInterval(musicInterval);
+            musicInterval = null;
+          }
+
+          // Warm minor-7th progression (Am9 -> Fmaj7 -> Dm9 -> Em7)
+          const chords = [
+            [220.0, 261.63, 329.63, 392.0, 493.88],
+            [174.61, 220.0, 261.63, 329.63, 392.0],
+            [146.83, 220.0, 261.63, 329.63, 349.23],
+            [164.81, 246.94, 293.66, 392.0, 493.88]
+          ];
+          let step = 0;
+
+          function playChord() {
+            if (!audioCtx || !masterGain || isMuted) return;
+            const now = audioCtx.currentTime;
+            const notes = chords[step % chords.length];
+            step++;
+
+            notes.forEach((freq, idx) => {
+              const osc = audioCtx.createOscillator();
+              const gain = audioCtx.createGain();
+              const filter = audioCtx.createBiquadFilter();
+
+              osc.type = idx === 0 ? 'sine' : 'triangle';
+              osc.frequency.setValueAtTime(freq, now);
+
+              filter.type = 'lowpass';
+              filter.frequency.setValueAtTime(900, now);
+              filter.frequency.exponentialRampToValueAtTime(420, now + 3.2);
+
+              const peak = idx === 0 ? 0.16 : 0.065;
+              gain.gain.setValueAtTime(0.0001, now);
+              gain.gain.exponentialRampToValueAtTime(peak, now + 0.55 + idx * 0.06);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.6);
+
+              osc.connect(filter);
+              filter.connect(gain);
+              gain.connect(masterGain);
+
+              osc.start(now + idx * 0.04);
+              osc.stop(now + 3.7);
+            });
+          }
+
+          playChord();
+          musicInterval = setInterval(playChord, 3400);
+        } catch (_) {}
+      }
+
+      function updateSoundIcons() {
+        soundOnIcon.style.display = isMuted ? 'none' : 'block';
+        soundOffIcon.style.display = isMuted ? 'block' : 'none';
+        if (masterGain && audioCtx) {
+          masterGain.gain.setTargetAtTime(isMuted ? 0 : 0.22, audioCtx.currentTime, 0.08);
+        }
+      }
+
+      // Parametric heart coordinates: t in [0, 2*PI]
+      function heartPoint(t) {
+        const sinT = Math.sin(t);
+        const x = 16 * sinT * sinT * sinT;
+        const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+        return { x, y };
+      }
+
+      // Build layered heart particles (contour + nested inner rings like the TikTok video)
+      let items = [];
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+
+      function buildHeartItems() {
+        items = [];
+        const rings = [
+          { scale: 1.0, count: 44, speed: 0.17, fontScale: 1.0, zOffset: 0.15 },
+          { scale: 0.84, count: 36, speed: 0.145, fontScale: 0.94, zOffset: 0.35 },
+          { scale: 0.67, count: 28, speed: 0.125, fontScale: 0.88, zOffset: 0.55 },
+          { scale: 0.49, count: 20, speed: 0.11, fontScale: 0.82, zOffset: 0.72 },
+          { scale: 0.30, count: 12, speed: 0.095, fontScale: 0.76, zOffset: 0.85 }
+        ];
+
+        let phraseIndex = 0;
+        rings.forEach((ring, rIdx) => {
+          for (let i = 0; i < ring.count; i++) {
+            const baseT = (i / ring.count) * Math.PI * 2;
+            const phrase = PHRASES[phraseIndex % PHRASES.length];
+            phraseIndex++;
+
+            // Reveal order sweeps clockwise starting from top-right lobe, matching the video
+            const normalizedOrder = ((baseT + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2);
+            const revealDelay = normalizedOrder * 5.2 + rIdx * 0.48 + (i % 3) * 0.08;
+
+            // Color palette matching the video: crimson, rose, soft pink, occasional bright white
+            const colorRoll = (phraseIndex * 7 + rIdx * 3) % 10;
+            let colorType = 'crimson';
+            if (colorRoll === 0 || colorRoll === 5) colorType = 'white';
+            else if (colorRoll === 2 || colorRoll === 7) colorType = 'pink';
+            else if (colorRoll === 4 || colorRoll === 8) colorType = 'rose';
+
+            items.push({
+              baseT,
+              ringScale: ring.scale,
+              speed: ring.speed,
+              fontScale: ring.fontScale,
+              zPhase: ring.zOffset + (i / ring.count) * Math.PI * 2,
+              jitterX: (Math.sin(i * 12.9898 + rIdx) * 0.5),
+              jitterY: (Math.cos(i * 78.233 + rIdx) * 0.5),
+              phrase,
+              revealDelay,
+              colorType,
+              weight: colorType === 'white' ? 600 : 500
+            });
+          }
+        });
+      }
+
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function getColor(type, alpha) {
+        if (type === 'white') return `rgba(255, 240, 245, ${alpha.toFixed(3)})`;
+        if (type === 'pink') return `rgba(255, 118, 152, ${alpha.toFixed(3)})`;
+        if (type === 'rose') return `rgba(244, 63, 94, ${alpha.toFixed(3)})`;
+        return `rgba(218, 28, 68, ${alpha.toFixed(3)})`;
+      }
+
+      function renderHeart(now) {
+        const elapsed = (now - heartStartTime) / 1000;
+
+        // Smooth tilt easing
+        pointerTiltX += (targetTiltX - pointerTiltX) * 0.08;
+        pointerTiltY += (targetTiltY - pointerTiltY) * 0.08;
+        pulseBoost *= 0.92;
+
+        // Subtle pure black background with faint crimson ambient aura in center
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+
+        const minDim = Math.min(width, height);
+        // Scale heart cleanly for mobile portrait and desktop landscape
+        const baseScale = (minDim / 38.5) * (width < 500 ? 1.06 : 0.96);
+
+        // Gentle double-beat heartbeat rhythm
+        const beatPhase = (elapsed * 1.15) % 1;
+        const beat1 = Math.exp(-Math.pow((beatPhase - 0.16) * 14, 2));
+        const beat2 = 0.55 * Math.exp(-Math.pow((beatPhase - 0.31) * 16, 2));
+        const heartbeat = 1 + (beat1 + beat2) * 0.032 + pulseBoost * 0.06;
+
+        const centerX = width * 0.5 + pointerTiltX * 16;
+        const centerY = height * 0.5 + pointerTiltY * 14 - minDim * 0.015;
+
+        // Soft ambient glow behind the heart once revealed
+        const auraAlpha = Math.min(0.14, elapsed * 0.025) + pulseBoost * 0.08;
+        if (auraAlpha > 0.005) {
+          const grad = ctx.createRadialGradient(centerX, centerY, minDim * 0.04, centerX, centerY, minDim * 0.48);
+          grad.addColorStop(0, `rgba(225, 29, 72, ${auraAlpha.toFixed(3)})`);
+          grad.addColorStop(0.55, `rgba(136, 14, 47, ${(auraAlpha * 0.35).toFixed(3)})`);
+          grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        const baseFontSize = Math.max(9.5, Math.min(14.5, minDim * 0.029));
+
+        // Compute projected positions and sort by depth for realistic layering
+        const drawList = [];
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          const localTime = elapsed - item.revealDelay;
+          if (localTime <= 0) continue;
+
+          const fadeIn = Math.min(1, localTime / 0.85);
+          // Smooth orbital flow along the heart path
+          const t = item.baseT + elapsed * item.speed;
+          const pt = heartPoint(t);
+
+          // Subtle 3D depth wave
+          const depth = Math.sin(t * 2 + elapsed * 0.9 + item.zPhase); // -1..1
+          const depthScale = 0.86 + (depth + 1) * 0.14;
+
+          const px = centerX + (pt.x * item.ringScale + item.jitterX * 0.7) * baseScale * heartbeat;
+          const py = centerY + (pt.y * item.ringScale + item.jitterY * 0.7) * baseScale * heartbeat;
+
+          const alpha = fadeIn * (0.34 + (depth + 1) * 0.33);
+          const fontSize = baseFontSize * item.fontScale * depthScale;
+
+          drawList.push({
+            px,
+            py,
+            depth,
+            alpha,
+            fontSize,
+            phrase: item.phrase,
+            colorType: item.colorType,
+            weight: item.weight
+          });
+        }
+
+        drawList.sort((a, b) => a.depth - b.depth);
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (let i = 0; i < drawList.length; i++) {
+          const d = drawList[i];
+          ctx.font = `${d.weight} ${d.fontSize.toFixed(1)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif`;
+
+          if (d.colorType === 'white' && d.depth > 0.25) {
+            ctx.shadowColor = 'rgba(255, 110, 150, 0.75)';
+            ctx.shadowBlur = 10;
+          } else if (d.depth > 0.4) {
+            ctx.shadowColor = 'rgba(225, 29, 72, 0.55)';
+            ctx.shadowBlur = 8;
+          } else {
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+          }
+
+          ctx.fillStyle = getColor(d.colorType, d.alpha);
+          ctx.fillText(d.phrase, d.px, d.py);
+        }
+
+        ctx.shadowBlur = 0;
+        animFrameId = requestAnimationFrame(renderHeart);
+      }
+
+      function openSecret() {
+        if (introOpened) return;
+        introOpened = true;
+        clearTypingTimers();
+
+        introScreen.classList.add('hidden');
+        heartScreen.classList.add('active');
+        topControls.classList.add('visible');
+
+        startAmbientMusic();
+
+        if (animFrameId) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = null;
+        }
+        resizeCanvas();
+        buildHeartItems();
+        heartStartTime = performance.now();
+        animFrameId = requestAnimationFrame(renderHeart);
+      }
+
+      function replayAll() {
+        if (animFrameId) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = null;
+        }
+        heartScreen.classList.remove('active');
+        topControls.classList.remove('visible');
+        introScreen.classList.remove('hidden');
+        runIntroTyping();
+      }
+
+      // Events
+      openBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openSecret();
+      });
+
+      introScreen.addEventListener('click', openSecret);
+      introScreen.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openSecret();
+        }
+      });
+
+      soundBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        isMuted = !isMuted;
+        updateSoundIcons();
+      });
+
+      replayBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        replayAll();
+      });
+
+      // Gentle interactive heartbeat boost and parallax tilt on touch/mouse
+      function handlePointerMove(clientX, clientY) {
+        if (!width || !height) return;
+        targetTiltX = ((clientX / width) - 0.5) * 2;
+        targetTiltY = ((clientY / height) - 0.5) * 2;
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        pulseBoost = 1;
+        handlePointerMove(e.clientX, e.clientY);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        handlePointerMove(e.clientX, e.clientY);
+      });
+
+      canvas.addEventListener('pointerleave', () => {
+        targetTiltX = 0;
+        targetTiltY = 0;
+      });
+
+      window.addEventListener('resize', () => {
+        if (introOpened) {
+          resizeCanvas();
+        }
+      });
+
+      window.addEventListener('load', () => {
+        resizeCanvas();
+        runIntroTyping();
+      });
+    })();
+  </script>
+</body>
+</html>
